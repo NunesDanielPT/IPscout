@@ -59,6 +59,7 @@ jobs:
       - name: Capturas de ecrã (modo demonstração, PT e EN)
         shell: pwsh
         run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Resolução: $_" }
           $ErrorActionPreference = 'Stop'
           $exe = "$pwd\publish\IPscout.exe"
           $out = "$pwd\preview"

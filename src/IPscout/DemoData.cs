@@ -85,7 +85,7 @@ internal static class Screenshots
         var lang = IPscout.Core.Util.Loc.Language;
         string N(string name) => Path.Combine(outDir, $"{lang}-{name}.png");
 
-        var w = new MainWindow();
+        var w = new MainWindow { Width = 1440, Height = 880, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
         Application.Current.MainWindow = w;
         w.Show();
         await Task.Delay(1500);
@@ -134,14 +134,12 @@ internal static class Screenshots
         win.UpdateLayout();
         if (win.Content is not FrameworkElement fe || fe.ActualWidth < 1) return;
         int wpx = (int)Math.Ceiling(fe.ActualWidth), hpx = (int)Math.Ceiling(fe.ActualHeight);
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
-        {
+        var bg = new DrawingVisual();
+        using (var dc = bg.RenderOpen())
             dc.DrawRectangle(win.Background ?? Brushes.Black, null, new Rect(0, 0, wpx, hpx));
-            dc.DrawRectangle(new VisualBrush(fe), null, new Rect(0, 0, wpx, hpx));
-        }
         var rtb = new RenderTargetBitmap(wpx, hpx, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(dv);
+        rtb.Render(bg);
+        rtb.Render(fe);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(rtb));
         using var f = File.Create(path);

@@ -294,8 +294,8 @@ public sealed class MainWindow : Window
         ipStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily("Consolas")));
         ipStyle.Setters.Add(new Setter(TextBlock.FontSizeProperty, 14.0));
         g.Columns.Add(new DataGridTextColumn { Header = "IP", Binding = new Binding(nameof(Device.Ip)) { Converter = new EmptyDash() }, Width = 135, ElementStyle = ipStyle, SortMemberPath = nameof(Device.IpSort) });
-        g.Columns.Add(new DataGridTextColumn { Header = T("col.name"), Binding = new Binding(nameof(Device.DisplayName)), Width = new DataGridLength(1.4, DataGridLengthUnitType.Star) });
-        g.Columns.Add(new DataGridTextColumn { Header = T("col.vendor"), Binding = new Binding(nameof(Device.Vendor)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        g.Columns.Add(new DataGridTextColumn { Header = T("col.name"), Binding = new Binding(nameof(Device.DisplayName)), Width = new DataGridLength(1.4, DataGridLengthUnitType.Star), MinWidth = 170 });
+        g.Columns.Add(new DataGridTextColumn { Header = T("col.vendor"), Binding = new Binding(nameof(Device.Vendor)), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 120 });
         var monoStyle = new Style(typeof(TextBlock));
         monoStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily("Consolas")));
         monoStyle.Setters.Add(new Setter(TextBlock.FontSizeProperty, 12.5));
@@ -499,7 +499,7 @@ public sealed class MainWindow : Window
     internal static bool IsProtected(AdapterInfo a)
         => S.ProtectedAdapterIds.Contains(a.Id) || (S.AutoProtectInternet && a.HasGateway && a.Config.Dhcp);
 
-    private bool CanModify => !App.Demo && _work is not null && !IsProtected(_work) && !_busy;
+    private bool CanModify => _work is not null && !IsProtected(_work) && !_busy;
 
     private void RefreshAdapters()
     {
@@ -986,6 +986,7 @@ public sealed class MainWindow : Window
 
     private async Task AddIp(string ip, string mask)
     {
+        if (App.Demo) return;
         var a = WinNet.Get(_work!.Id) ?? _work;
         if (a.Config.Dhcp && a.Active.Any(x => !IPv4.IsLinkLocal(x.Entry.Ip)) && a.Config.Gateways.Count > 0)
         {
@@ -1012,6 +1013,7 @@ public sealed class MainWindow : Window
 
     private async Task RemoveIp(string ip)
     {
+        if (App.Demo) return;
         if (!CanModify) return;
         var a = WinNet.Get(_work!.Id) ?? _work;
         SetBusy(true, Loc.F("busy.removing", ip));
@@ -1025,6 +1027,7 @@ public sealed class MainWindow : Window
 
     private async Task SetBridge(bool on)
     {
+        if (App.Demo) return;
         if (!CanModify) { RenderWork(); return; }
         if (on && Ui.Ask(this, T("dlg.bridge")) != MessageBoxResult.Yes) { RenderWork(); return; }
         var a = WinNet.Get(_work!.Id) ?? _work;
@@ -1054,6 +1057,7 @@ public sealed class MainWindow : Window
 
     private async Task ApplyProfile(NetProfile p)
     {
+        if (App.Demo) return;
         if (!CanModify) return;
         if (Ui.Ask(this, Loc.F("dlg.applyProfile", p.Name, string.Join(", ", p.Addresses.Select(x => x.ToString())), _work!.Name)) != MessageBoxResult.Yes) return;
         var a = WinNet.Get(_work.Id) ?? _work;
