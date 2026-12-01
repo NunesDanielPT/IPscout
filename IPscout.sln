@@ -1,0 +1,31 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFA8}") = "IPscout.Core", "src\IPscout.Core\IPscout.Core.csproj", "{8813A8B9-2B59-4880-8BA3-EC26816BDD23}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFA8}") = "IPscout", "src\IPscout\IPscout.csproj", "{5DAC55C3-84CF-4E8A-A315-5D1A62F54781}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFA8}") = "IPscout.Tests", "tests\IPscout.Tests\IPscout.Tests.csproj", "{54F9F9BF-8B96-4FB8-A162-02415445B0EF}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8813A8B9-2B59-4880-8BA3-EC26816BDD23}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8813A8B9-2B59-4880-8BA3-EC26816BDD23}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8813A8B9-2B59-4880-8BA3-EC26816BDD23}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8813A8B9-2B59-4880-8BA3-EC26816BDD23}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5DAC55C3-84CF-4E8A-A315-5D1A62F54781}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5DAC55C3-84CF-4E8A-A315-5D1A62F54781}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5DAC55C3-84CF-4E8A-A315-5D1A62F54781}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5DAC55C3-84CF-4E8A-A315-5D1A62F54781}.Release|Any CPU.Build.0 = Release|Any CPU
+		{54F9F9BF-8B96-4FB8-A162-02415445B0EF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{54F9F9BF-8B96-4FB8-A162-02415445B0EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{54F9F9BF-8B96-4FB8-A162-02415445B0EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{54F9F9BF-8B96-4FB8-A162-02415445B0EF}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

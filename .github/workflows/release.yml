@@ -1,0 +1,133 @@
+name: Build e Release
+
+# Cada push para main compila, testa, tira capturas de ecrã, cria o instalador e publica uma Release (v1.0.N).
+# A app verifica estas Releases para se atualizar sozinha, e o ShowKit instala a partir delas.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Versão
+        id: ver
+        shell: pwsh
+        run: echo "version=1.0.${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+      - name: Lista de fabricantes (IEEE OUI)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) IPscout-build'
+          $sb = New-Object System.Text.StringBuilder
+          foreach ($u in 'https://standards-oui.ieee.org/oui/oui.csv','https://standards-oui.ieee.org/oui28/mam.csv','https://standards-oui.ieee.org/oui36/oui36.csv') {
+            try { [void]$sb.AppendLine((Invoke-WebRequest -Uri $u -UserAgent $ua -UseBasicParsing -TimeoutSec 120).Content) }
+            catch { Write-Host "Falhou $u : $_"; if ($u -like '*oui.csv') { throw } }
+          }
+          $bytes = [Text.Encoding]::UTF8.GetBytes($sb.ToString())
+          $fs = [IO.File]::Create("$pwd\assets\oui.csv.gz")
+          $gz = New-Object IO.Compression.GZipStream($fs, [IO.Compression.CompressionLevel]::Optimal)
+          $gz.Write($bytes, 0, $bytes.Length); $gz.Close(); $fs.Close()
+          Get-Item assets\oui.csv.gz | Format-Table Name, Length
+
+      - name: Testes da lógica
+        run: dotnet run --project tests/IPscout.Tests -c Release
+
+      - name: Publicar app (win-x64, self-contained)
+        run: >
+          dotnet publish src/IPscout/IPscout.csproj -c Release -r win-x64 --self-contained true
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:DebugType=none
+          -o publish
+
+      - name: Capturas de ecrã (modo demonstração, PT e EN)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = "$pwd\publish\IPscout.exe"
+          $out = "$pwd\preview"
+          foreach ($lang in 'pt','en') {
+            $p = Start-Process $exe -ArgumentList '--screenshots', "`"$out`"", "--lang=$lang" -PassThru
+            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw "capturas $($lang): tempo esgotado" }
+            if ($p.ExitCode -ne 0) { Get-Content "$env:APPDATA\IPscout\ipscout.log" -ErrorAction SilentlyContinue; throw "capturas $($lang) falharam ($($p.ExitCode))" }
+          }
+          Get-ChildItem $out | Format-Table Name, Length
+          if ((Get-ChildItem $out -Filter *.png).Count -lt 20) { Get-Content "$env:APPDATA\IPscout\ipscout.log" -ErrorAction SilentlyContinue; throw "faltam capturas" }
+          Get-Content "$env:APPDATA\IPscout\ipscout.log" -ErrorAction SilentlyContinue
+
+      - name: Teste de arranque real (lê as placas do runner)
+        shell: pwsh
+        run: |
+          $exe = "$pwd\publish\IPscout.exe"
+          New-Item -ItemType Directory "$env:APPDATA\IPscout" -Force | Out-Null
+          '{"ShowTutorialOnStartup":false,"CheckUpdatesOnStartup":false,"PassiveListen":true}' | Set-Content -Encoding utf8 "$env:APPDATA\IPscout\settings.json"
+          $app = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($app.HasExited) { Get-Content "$env:APPDATA\IPscout\ipscout.log" -ErrorAction SilentlyContinue; throw "a app fechou sozinha ($($app.ExitCode))" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$pwd\preview\zz-real-start.png")
+          Stop-Process -Id $app.Id -Force
+          Get-Content "$env:APPDATA\IPscout\ipscout.log" -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview
+          path: preview/
+
+      - name: Guardar pré-visualizações no ramo ci-preview
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\pv"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item preview\*.png $dir
+          cd $dir
+          git init -q -b ci-preview
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pré-visualizações ${{ github.sha }}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-preview
+
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Criar instalador
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\IPscout.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPscout-Setup-${{ steps.ver.outputs.version }}
+          path: installer/Output/*.exe
+
+      - name: Publicar Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          gh release create "v$v" "installer/Output/IPscout-Setup-$v.exe" --title "IPscout $v" --generate-notes --target "${{ github.sha }}"

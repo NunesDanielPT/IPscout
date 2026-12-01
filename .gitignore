@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+installer/Output/
+*.user
+.vs/
+*.suo
+assets/oui.csv.gz
+preview/
+screenshots/
